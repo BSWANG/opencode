@@ -155,6 +155,8 @@ const CONTENT_POLICY_CODES = new Set([
   "refusal",
   "datainspectionfailed",
   "moderation_blocked",
+  // xAI Imagine answers a moderated video job's poll with this code on a 400.
+  "imagine:content-moderated",
   // Gemini Decisions rejects blocked input with these `error.code` strings on a 400.
   "safety",
   "prohibited_content",

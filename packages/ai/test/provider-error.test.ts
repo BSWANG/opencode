@@ -356,16 +356,25 @@ describe("provider error classification", () => {
     ).toEqual(["ContentPolicy", "ContentPolicy"])
   })
 
-  test("classifies Alibaba Model Studio data inspection failures", () => {
+  test("classifies Alibaba Model Studio data inspection failures and xAI Imagine moderation", () => {
     const alibaba = {
       request_id: "1537ecc9-6873-93f7-9865-6fe4eb1d7851",
       code: "DataInspectionFailed",
       message: "Green net check failed for text (input): Input data may contain inappropriate content.",
     }
+    // What xAI answers a poll of a video job its moderation rejected.
+    const xai = {
+      code: "imagine:content-moderated",
+      error: "Generated video rejected by content moderation.",
+      usage: { cost_in_usd_ticks: 400000000 },
+    }
 
     expect(
-      classifyProviderFailure({ message: alibaba.message, status: 400, rawBody: JSON.stringify(alibaba) })._tag,
-    ).toBe("ContentPolicy")
+      [
+        classifyProviderFailure({ message: alibaba.message, status: 400, rawBody: JSON.stringify(alibaba) }),
+        classifyProviderFailure({ message: xai.error, status: 400, rawBody: JSON.stringify(xai) }),
+      ].map((failure) => failure._tag),
+    ).toEqual(["ContentPolicy", "ContentPolicy"])
   })
 
   test("classifies NewAPI word-filter rejections reported as HTTP 500", () => {
