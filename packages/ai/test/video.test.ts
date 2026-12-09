@@ -322,6 +322,17 @@ describe("ai.video.status / result / cancel", () => {
           ),
         )
       expect(withheld.reason._tag).toBe("ContentPolicy")
+      const emptied = yield* ai.video
+        .result(model, "req_1")
+        .pipe(
+          Effect.flip,
+          Effect.provide(
+            layer((input) =>
+              Effect.succeed(json(input, { status: "done", video: { url: "", respect_moderation: false } })),
+            ),
+          ),
+        )
+      expect(emptied.reason._tag).toBe("ContentPolicy")
     }),
   )
 

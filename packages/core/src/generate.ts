@@ -311,9 +311,10 @@ export const layer = Layer.effect(
           credentials(
             video(model, (resolved) =>
               ai.video.status(resolved, id).pipe(
-                // An unreadable job state won't become readable on the next poll.
+                // A status read the provider refuses, or answers unreadably, fails the same way on the next poll: xAI
+                // answers a moderated job's read with a 400.
                 Effect.catchIf(
-                  (error) => error.reason._tag === "InvalidProviderOutput" && !error.isRetryable,
+                  (error) => !error.isRetryable,
                   (error) => Effect.succeed<VideoStatus>({ status: "failed", error }),
                 ),
               ),
