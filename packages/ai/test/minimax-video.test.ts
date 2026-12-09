@@ -180,14 +180,16 @@ describe("MiniMax Video / H3 status, result and cancel", () => {
     Effect.gen(function* () {
       const calls: Array<Call> = []
       const raw: unknown = id
-      const statuses = yield* Effect.forEach(["queued", "running", "succeeded", "failed", "cancelled", "expired"], (status) =>
-        ai.video
-          .status(h3, raw)
-          .pipe(
-            Effect.provide(
-              layer((input) => observe(calls, input).pipe(Effect.map(() => json(input, task({ status }))))),
+      const statuses = yield* Effect.forEach(
+        ["queued", "running", "succeeded", "failed", "cancelled", "expired"],
+        (status) =>
+          ai.video
+            .status(h3, raw)
+            .pipe(
+              Effect.provide(
+                layer((input) => observe(calls, input).pipe(Effect.map(() => json(input, task({ status }))))),
+              ),
             ),
-          ),
       )
       expect(statuses).toEqual([
         { status: "running" },
@@ -251,6 +253,16 @@ describe("MiniMax Video / H3 status, result and cancel", () => {
       body: task({ status: "failed", error: { code: "1027", message: "output contains sensitive content" } }),
       tag: "ContentPolicy",
       message: "MiniMax Video generation failed (1027): output contains sensitive content",
+    },
+    {
+      // A refused poll as the OpenCode gateway keeps it: MiniMax's error type, its numeric code at the message's end.
+      body: task({
+        status: "failed",
+        error: { code: "unprocessable_entity_error", message: "video description contains sensitive content (1026)" },
+      }),
+      tag: "ContentPolicy",
+      message:
+        "MiniMax Video generation failed (unprocessable_entity_error): video description contains sensitive content (1026)",
     },
     {
       body: task({ status: "failed", error: { code: "2013", message: "invalid params" } }),

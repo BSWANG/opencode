@@ -356,7 +356,7 @@ describe("provider error classification", () => {
     ).toEqual(["ContentPolicy", "ContentPolicy"])
   })
 
-  test("classifies Alibaba Model Studio data inspection failures and xAI Imagine moderation", () => {
+  test("classifies Alibaba Model Studio data inspection failures and xAI Imagine and MiniMax video moderation", () => {
     const alibaba = {
       request_id: "1537ecc9-6873-93f7-9865-6fe4eb1d7851",
       code: "DataInspectionFailed",
@@ -369,12 +369,23 @@ describe("provider error classification", () => {
       usage: { cost_in_usd_ticks: 400000000 },
     }
 
+    // What MiniMax's V2 video API answers a refused prompt with: an HTTP 422 naming the code only in the message.
+    const minimax = {
+      type: "error",
+      error: {
+        type: "unprocessable_entity_error",
+        message: "video description contains sensitive content (1026)",
+        http_code: "422",
+      },
+    }
+
     expect(
       [
         classifyProviderFailure({ message: alibaba.message, status: 400, rawBody: JSON.stringify(alibaba) }),
         classifyProviderFailure({ message: xai.error, status: 400, rawBody: JSON.stringify(xai) }),
+        classifyProviderFailure({ message: minimax.error.message, status: 422, rawBody: JSON.stringify(minimax) }),
       ].map((failure) => failure._tag),
-    ).toEqual(["ContentPolicy", "ContentPolicy"])
+    ).toEqual(["ContentPolicy", "ContentPolicy", "ContentPolicy"])
   })
 
   test("classifies NewAPI word-filter rejections reported as HTTP 500", () => {

@@ -100,10 +100,13 @@ type Output = Effect.Success<ReturnType<typeof route.text>>
 
 const failed = (output: Output, name: string, code: string | number | undefined, detail: string | undefined) => {
   const message = `${name} generation failed${code === undefined ? "" : ` (${code})`}${detail === undefined ? "" : `: ${detail}`}`
-  if (code !== undefined && CONTENT_POLICY.has(String(code))) return output.contentPolicy(message)
-  if (code !== undefined && Number(code) === INSUFFICIENT_BALANCE)
+  // A refused HTTP request names its numeric code only at the end of the message, as in "sensitive content (1026)",
+  // which is all the OpenCode gateway keeps of it on the failed task.
+  const native = /^\d+$/.test(String(code)) ? code : (/\((\d+)\)$/.exec(detail ?? "")?.[1] ?? code)
+  if (native !== undefined && CONTENT_POLICY.has(String(native))) return output.contentPolicy(message)
+  if (native !== undefined && Number(native) === INSUFFICIENT_BALANCE)
     return new AIError({ reason: new QuotaExceededError({ message, body: output.body, http: output.http }) })
-  return output.failed(message, MediaProtocol.failure(FAILURE, code))
+  return output.failed(message, MediaProtocol.failure(FAILURE, native))
 }
 
 // ---------------------------------------------------------------------------

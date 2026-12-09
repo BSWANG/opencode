@@ -180,9 +180,10 @@ const QUOTA_TEXT =
 // Policy rejections without a dedicated code, matched against the provider's own
 // explanation only. OpenAI reuses `invalid_prompt` for usage-policy rejections while
 // Bedrock Mantle reuses it for schema validation; Anthropic reports blocked output
-// under `invalid_request_error`. The Vercel AI Gateway drops OpenAI's `moderation_blocked` code.
+// under `invalid_request_error`. The Vercel AI Gateway drops OpenAI's `moderation_blocked` code. MiniMax names its
+// 1026 and 1027 refusals only in the message ("video description contains sensitive content (1026)").
 const CONTENT_POLICY_TEXT =
-  /violating our usage policy|blocked by content filtering policy|content[-_\s]?policy|rejected (?:as a result of our|by the) safety system|detected potentially unsafe or sensitive content|rejected in accordance with our terms of use/i
+  /violating our usage policy|blocked by content filtering policy|content[-_\s]?policy|rejected (?:as a result of our|by the) safety system|detected potentially unsafe or sensitive content|rejected in accordance with our terms of use|contains sensitive content/i
 // Anthropic: "messages.1.content.0: Invalid `signature` in `thinking` block".
 const THINKING_SIGNATURE_TEXT = /invalid \W?signature\W? in \W?thinking\W? block/i
 const SERVER_ERROR_TEXT =
