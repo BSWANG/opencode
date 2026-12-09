@@ -276,6 +276,15 @@ describe("ai.video.status / result / cancel", () => {
       message: "xAI Video generation failed (permission_denied): Team lacks access.",
     },
     {
+      body: {
+        status: "failed",
+        error: { code: "imagine:content-moderated", message: "Generated video rejected by content moderation." },
+      },
+      tag: "ContentPolicy",
+      message:
+        "xAI Video generation failed (imagine:content-moderated): Generated video rejected by content moderation.",
+    },
+    {
       body: { status: "failed", error: { code: "service_unavailable", message: "Overloaded." } },
       tag: "ProviderInternal",
       message: "xAI Video generation failed (service_unavailable): Overloaded.",

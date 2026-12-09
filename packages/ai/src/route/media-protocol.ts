@@ -195,6 +195,7 @@ const FAILURES = {
   Authentication: AuthenticationError,
   RateLimit: RateLimitError,
   ProviderInternal: ProviderInternalError,
+  ContentPolicy: ContentPolicyError,
 }
 
 export type Failure = keyof typeof FAILURES

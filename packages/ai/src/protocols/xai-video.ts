@@ -73,6 +73,8 @@ const FAILURE = {
   invalid_argument: "InvalidRequest",
   failed_precondition: "InvalidRequest",
   permission_denied: "Authentication",
+  // The code xAI answers a moderation rejection with, which the OpenCode gateway keeps on the failed job.
+  "imagine:content-moderated": "ContentPolicy",
 } as const satisfies Record<string, MediaProtocol.Failure>
 
 // ---------------------------------------------------------------------------
