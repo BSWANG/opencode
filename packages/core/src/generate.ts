@@ -312,9 +312,9 @@ export const layer = Layer.effect(
             video(model, (resolved) =>
               ai.video.status(resolved, id).pipe(
                 // A status read the provider refuses, or answers unreadably, fails the same way on the next poll: xAI
-                // answers a moderated job's read with a 400.
+                // answers a moderated job's read with a 400. A timed-out read is checked again instead.
                 Effect.catchIf(
-                  (error) => !error.isRetryable,
+                  (error) => !error.isRetryable && error.details.kind !== "timeout",
                   (error) => Effect.succeed<VideoStatus>({ status: "failed", error }),
                 ),
               ),
