@@ -90,6 +90,18 @@ fn attempt() -> Value {
     })
 }
 
+const GOOGLE_NOTICE: &str = "Requests on your Google AI Ultra plan follow Google's Unpaid Services Terms: Google logs prompts, code and \
+     responses to improve its models, including through human review. \
+     https://ai.google.dev/gemini-api/terms#unpaid-services";
+
+fn google() -> Value {
+    json!([{
+        "id": "google-ai-plan", "name": "Google AI Ultra plan",
+        "methods": [{ "type": "oauth", "id": "google", "label": "Sign in with Google (AI Ultra)" }],
+        "connections": [],
+    }])
+}
+
 fn fake(integrations: Value, status: Arc<Mutex<Value>>, mode: &'static str) -> Fake {
     Fake::new(move |seen| match (seen.method.as_str(), seen.path.as_str()) {
         ("GET", "/api/location") => (
@@ -117,6 +129,15 @@ fn fake(integrations: Value, status: Arc<Mutex<Value>>, mode: &'static str) -> F
             attempt["mode"] = json!(if mode == "paste" { "auto" } else { mode });
             if mode == "paste" {
                 attempt["paste"] = json!(true);
+            }
+            // "google" carries the plan's notice; "google-none" is the same sign-in without one.
+            if mode.starts_with("google") {
+                attempt["mode"] = json!("auto");
+                attempt["paste"] = json!(true);
+                attempt["instructions"] = json!("Complete Google sign-in in your browser.");
+                if mode == "google" {
+                    attempt["notice"] = json!(GOOGLE_NOTICE);
+                }
             }
             (200, list(DIRECTORY, attempt))
         }
@@ -149,6 +170,10 @@ impl Kit {
     }
 
     fn with(integrations: Value, mode: &'static str) -> Self {
+        Self::sized(integrations, mode, 100, 40)
+    }
+
+    fn sized(integrations: Value, mode: &'static str, width: u16, height: u16) -> Self {
         let home = opencode_util::temp::tempdir().unwrap();
         let status = Arc::new(Mutex::new(pending()));
         let fake = fake(integrations, status.clone(), mode);
@@ -160,7 +185,7 @@ impl Kit {
             route: Route::Home,
             ..support::deps(Arc::new(fake))
         };
-        let harness = support::mount_on(support::dark_app(100, 40), deps, Args::default());
+        let harness = support::mount_on(support::dark_app(width, height), deps, Args::default());
         // Never a browser: record what would open.
         let opened = Rc::new(RefCell::new(Vec::new()));
         {
@@ -285,6 +310,77 @@ fn search_matches_integrations_by_id_as_well_as_name() {
     kit.app.type_text("google");
     kit.wait_gone("Acme");
     kit.wait_for_all(&["Gemini API key", "Google AI Ultra plan"]);
+}
+
+#[test]
+fn wraps_the_full_sign_in_notice_and_keeps_the_paste_prompt_whole() {
+    for (width, height) in [(100, 40), (80, 24)] {
+        let kit = Kit::sized(google(), "google", width, height);
+        kit.connect();
+        kit.wait_for("Google AI Ultra plan");
+        kit.app.press("return");
+        kit.wait_for("Redirect URL");
+        let shown = kit.app.wait_until(WAIT, || {
+            let screen = kit.app.text();
+            screen.contains("human review")
+                && screen.contains("Unpaid Services Terms")
+                && screen.contains("Redirect URL")
+                && screen.contains("Submit")
+        });
+        assert!(shown, "the notice never showed at {width}x{height}:\n{}", kit.app.text());
+        let screen = kit.app.text();
+        assert!(screen.contains("Requests on your Google AI Ultra plan follow"), "{screen}");
+        assert!(screen.contains("Google logs prompts"), "{screen}");
+        assert!(screen.contains("https://ai.google.dev/gemini"), "{screen}");
+        assert!(screen.contains("terms#unpaid-services"), "{screen}");
+        assert!(screen.contains("https://github.com/login/device"), "{screen}");
+    }
+}
+
+#[test]
+fn fits_the_wrapped_notice_url_field_and_submit_at_60x20() {
+    let kit = Kit::sized(google(), "google", 60, 20);
+    kit.connect();
+    kit.wait_for("Google AI Ultra plan");
+    kit.app.press("return");
+    let shown = kit.app.wait_until(WAIT, || {
+        let screen = kit.app.text();
+        screen.contains("human review")
+            && screen.contains("Redirect URL")
+            && screen.contains("https://github.com/login/device")
+            && screen.contains("Submit")
+    });
+    assert!(shown, "the prompt never fitted at 60x20:\n{}", kit.app.text());
+}
+
+#[test]
+fn needs_17_rows_at_60_columns_to_show_the_field_and_submit() {
+    let open = |height| {
+        let kit = Kit::sized(google(), "google", 60, height);
+        kit.connect();
+        kit.wait_for("Google AI Ultra plan");
+        kit.app.press("return");
+        kit.wait_for("Redirect URL");
+        let shown = kit.app.wait_until(WAIT, || kit.app.text().contains("human review"));
+        assert!(shown, "the notice never showed at 60x{height}:\n{}", kit.app.text());
+        kit
+    };
+    // 17 rows is the first height that fits the whole prompt at 60 columns.
+    assert!(open(17).app.text().contains("Submit"));
+    // One row short: the notice and the field are there, the footer is cut.
+    let short = open(16);
+    assert!(short.app.text().contains("Redirect URL"), "{}", short.app.text());
+    assert!(!short.app.text().contains("Submit"), "{}", short.app.text());
+}
+
+#[test]
+fn a_sign_in_without_a_notice_shows_no_notice_row() {
+    let kit = Kit::with(google(), "paste");
+    kit.connect();
+    kit.wait_for("Google AI Ultra plan");
+    kit.app.press("return");
+    let screen = kit.wait_for("Redirect URL");
+    assert!(!screen.contains("Unpaid Services Terms"), "{screen}");
 }
 
 #[test]
