@@ -1,6 +1,5 @@
 import { ConfigProvider, Effect } from "effect"
 import type { Api } from "./api.js"
-import type { CompactionOperations } from "./route/client.js"
 import type { NativeOptions } from "./schema/index.js"
 
 // Package-private: models carry an API as its view, with the record behind this key. Nothing outside the package can
@@ -41,9 +40,7 @@ export const readNow = <A, E>(effect: Effect.Effect<A, E>) =>
 /** The record behind a model's API, or the record itself for an API used as built. */
 export function internal(
   api: Api.LanguageApi<string, NativeOptions, Api.CompactionCapability | undefined>,
-  // The body type is internal to the codec.
-  // oxlint-disable-next-line typescript-eslint/no-explicit-any
-): Api.Http<string, CompactionOperations | undefined, any, any>
+): Api.Language
 export function internal<K extends Api.Kind>(api: Api.KindMap[K]["view"] & { readonly kind: K }): Api.KindMap[K]["api"]
 export function internal<K extends Api.Kind>(api: Api.KindMap[K]["view"]): Api.KindMap[K]["api"]
 export function internal(api: Api.AnyApi): Api.Any {
@@ -52,7 +49,11 @@ export function internal(api: Api.AnyApi): Api.Any {
   throw new Error(`The ${api.name} API was not built by Api.http or Api.make`)
 }
 
+/** Whether a language API came from `Api.make`: it has no codec, endpoint or transport. */
+export const isCustom = (api: Api.Language): api is Api.Custom => "run" in api
+
 const isShown = (api: object): api is Shown => API_INTERNAL in api
 
-// Every built API has a protocol; views from `@opencode/ai/apis` and providers are the records themselves.
-const isRecord = (api: object): api is Api.Any => "protocol" in api
+// Every built API has a protocol or, from `Api.make`, a `run`; views from `@opencode/ai/apis` and providers are the
+// records themselves.
+const isRecord = (api: object): api is Api.Any => "protocol" in api || "run" in api
