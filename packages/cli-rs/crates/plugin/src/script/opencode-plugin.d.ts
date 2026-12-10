@@ -4930,7 +4930,7 @@ declare module "opencode:plugin" {
           trigger: AutomationTrigger
           action: AutomationActionInput
           expires?: string
-          timeout?: AutomationDuration
+          timeout?: string
         }) => Promise<AutomationInfo>
         delete: (input: {
           automationID: string
