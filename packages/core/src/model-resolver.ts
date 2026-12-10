@@ -340,8 +340,8 @@ const loadCatalogPackage = Effect.fn("ModelResolver.loadCatalogPackage")(functio
     Effect.mapError((error) => initialization(resolved, "load", error.cause)),
   )
   const settings = {
-    ...Struct.omit(mapped, credential ? ["accessToken", "apiKey", "authToken", ...CORE_KEYS] : CORE_KEYS),
-    ...providerSetting(specifier, resolved.canonical, mapped.provider),
+    ...Struct.omit(mapped, credential ? ["accessToken", "apiKey", "authToken", "extraBody"] : ["extraBody"]),
+    ...(resolved.canonical === undefined ? {} : { provider: resolved.canonical }),
     ...nativeCredentialSettings(resolved, specifier, credential),
     headers: resolved.headers,
     // `extraBody` is the AI SDK spelling of `body`; a key in both takes the `body` value.
@@ -349,20 +349,6 @@ const loadCatalogPackage = Effect.fn("ModelResolver.loadCatalogPackage")(functio
   }
   return { resolved, configured, module, settings }
 })
-
-// Settings Core translates here, so the package never sees them as provider options.
-const CORE_KEYS = ["extraBody", "provider"] as const
-const COMPATIBLE_PACKAGES = ["@opencode/ai/providers/openai-compatible", "@opencode/ai/providers/anthropic-compatible"]
-
-// Only the compatible packages read `provider`, as the host they report. Anywhere else a string is that identity
-// inherited from a compatible provider, while OpenRouter's `provider` routing is an object and passes through.
-function providerSetting(specifier: string, canonical: string | undefined, provider: unknown) {
-  if (COMPATIBLE_PACKAGES.some((name) => specifier.startsWith(name))) {
-    const host = canonical ?? provider
-    return host === undefined ? {} : { provider: host }
-  }
-  return isRecord(provider) ? { provider } : {}
-}
 
 type MediaModel = ImageModel | VideoModel | DecisionModel
 
