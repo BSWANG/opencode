@@ -42,13 +42,19 @@ export interface Started<Response> {
   readonly route: Route<Response>
 }
 
-export interface Poll {
-  readonly interval?: Duration.Input
-  readonly timeout?: Duration.Input
+/**
+ * How a queued generation is polled. The Effect API takes any `Duration.Input`, where a number is milliseconds; the
+ * Promise API takes milliseconds.
+ */
+export interface Poll<Time = Duration.Input> {
+  /** Between status reads; 5 seconds by default. */
+  readonly interval?: Time
+  /** For the whole wait; 10 minutes by default. */
+  readonly timeout?: Time
 }
 
-export interface AwaitOptions {
-  readonly poll?: Poll
+export interface AwaitOptions<Time = Duration.Input> {
+  readonly poll?: Poll<Time>
 }
 
 const DEFAULT_POLL_INTERVAL = Duration.seconds(5)
@@ -69,14 +75,14 @@ export const wait = <Response>(
   started: Started<Response>,
   options?: AwaitOptions,
 ): Effect.Effect<Response, AIError> => {
-  const timeout = timeoutOf(options)
+  const poll = decodePoll(options?.poll)
   const settled: Effect.Effect<unknown, AIError> = isTerminal(started.status)
     ? Effect.void
-    : started.route.status.pipe(Effect.repeat({ schedule: schedule(options?.poll), until: isTerminal }))
+    : started.route.status.pipe(Effect.repeat({ schedule: Schedule.spaced(poll.interval), until: isTerminal }))
   return settled.pipe(
     // Non-completed terminal states also go through `result` so the route can surface its provider failure body.
     Effect.flatMap(() => started.route.result),
-    Effect.timeoutOrElse({ duration: timeout, orElse: () => timeoutError(started.id, timeout) }),
+    Effect.timeoutOrElse({ duration: poll.timeout, orElse: () => timeoutError(started.id, poll.timeout) }),
   )
 }
 
@@ -91,17 +97,17 @@ export const resultEvents = <Response, A>(
   expand: (response: Response) => ReadonlyArray<A>,
   options?: AwaitOptions,
 ): Stream.Stream<Observation | A, AIError> => {
-  const timeout = timeoutOf(options)
+  const poll = decodePoll(options?.poll)
   return Stream.unwrap(
     Clock.currentTimeMillis.pipe(
       Effect.map((start) => {
-        const deadline = start + Duration.toMillis(timeout)
+        const deadline = start + Duration.toMillis(poll.timeout)
         const result = Stream.fromIterableEffect(
-          within(started.route.result, started.id, timeout, deadline).pipe(Effect.map(expand)),
+          within(started.route.result, started.id, poll.timeout, deadline).pipe(Effect.map(expand)),
         )
         if (isTerminal(started.status)) return result
-        const refresh = within(started.route.status, started.id, timeout, deadline)
-        const spaced = schedule(options?.poll).pipe(
+        const refresh = within(started.route.status, started.id, poll.timeout, deadline)
+        const spaced = Schedule.spaced(poll.interval).pipe(
           Schedule.modifyDelay((meta) =>
             Effect.succeed(Duration.min(meta.duration, Duration.millis(Math.max(0, deadline - meta.now)))),
           ),
@@ -119,10 +125,10 @@ export const resultEvents = <Response, A>(
   )
 }
 
-const timeoutOf = (options: AwaitOptions | undefined) =>
-  Duration.fromInputUnsafe(options?.poll?.timeout ?? DEFAULT_POLL_TIMEOUT)
-
-const schedule = (poll: Poll | undefined) => Schedule.spaced(poll?.interval ?? DEFAULT_POLL_INTERVAL)
+const decodePoll = (poll: Poll | undefined) => ({
+  interval: Duration.fromInputUnsafe(poll?.interval ?? DEFAULT_POLL_INTERVAL),
+  timeout: Duration.fromInputUnsafe(poll?.timeout ?? DEFAULT_POLL_TIMEOUT),
+})
 
 /**
  * Run `effect` within the time left until `deadline`. Fails before starting once the deadline has passed: a fast
